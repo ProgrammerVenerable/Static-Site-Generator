@@ -1,6 +1,8 @@
 import unittest
 
 from textnode import TextNode, TextType
+from functions import text_node_to_html_node
+from htmlnode import LeafNode
 
 
 class TestTextNode(unittest.TestCase):
@@ -52,6 +54,27 @@ class TestTextNode(unittest.TestCase):
         )
 
         self.assertNotEqual(node1, node2)
+
+    def test_text(self):
+        node = TextNode("This is a text node", TextType.TEXT)
+        html_node = text_node_to_html_node(node)
+        self.assertEqual(html_node.tag, None)
+        self.assertEqual(html_node.value, "This is a text node")
+
+    def test_bold(self):
+        node = TextNode("This is bolded", TextType.BOLD)
+        html_node = text_node_to_html_node(node)
+        self.assertEqual(html_node, LeafNode("b", "This is bolded"))
+
+    def test_link(self):
+        node = TextNode("Click", TextType.LINK, "https://lockin.com")
+        html_node = text_node_to_html_node(node)
+        self.assertEqual(html_node, LeafNode("a", "Click", {"href": "https://lockin.com"}))
+
+    def test_img(self):
+        node = TextNode("could be you", TextType.IMAGE, 'https://betterme.com')
+        html_node = text_node_to_html_node(node)
+        self.assertEqual(html_node, LeafNode("img", "", {"src": 'https://betterme.com', "alt": "could be you"}))
 
 
 if __name__ == "__main__":
