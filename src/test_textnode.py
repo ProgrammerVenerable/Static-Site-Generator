@@ -401,5 +401,107 @@ class TestTextNode(unittest.TestCase):
             new_nodes
         )
 
+    def test_text_to_textnodes_basic(self):
+        text = "This is **text** with an _italic_ word and a `code block` and an ![obi wan image](https://i.imgur.com/fJRm4Vk.jpeg) and a [link](https://boot.dev)"
+
+        new_nodes = text_to_textnodes(text)
+        
+        self.assertListEqual(
+            [
+                TextNode("This is ", TextType.TEXT),
+                TextNode("text", TextType.BOLD),
+                TextNode(" with an ", TextType.TEXT),
+                TextNode("italic", TextType.ITALIC),
+                TextNode(" word and a ", TextType.TEXT),
+                TextNode("code block", TextType.CODE),
+                TextNode(" and an ", TextType.TEXT),
+                TextNode("obi wan image", TextType.IMAGE, "https://i.imgur.com/fJRm4Vk.jpeg"),
+                TextNode(" and a ", TextType.TEXT),
+                TextNode("link", TextType.LINK, "https://boot.dev"),
+            ],
+            new_nodes
+        )
+
+    def test_text_to_textnodes_plain_text(self):
+        text = "hello world"
+
+        new_nodes = text_to_textnodes(text)
+
+        self.assertListEqual(
+            [TextNode("hello world", TextType.TEXT)],
+            new_nodes
+        )
+
+    def test_text_to_textnodes_bold_only(self):
+        text = "This is **bold** text"
+
+        new_nodes = text_to_textnodes(text)
+
+        self.assertListEqual(
+            [
+            TextNode("This is ", TextType.TEXT),
+            TextNode("bold", TextType.BOLD),
+            TextNode(" text", TextType.TEXT),
+            ],
+            new_nodes
+        )
+
+    def test_text_to_textnodes_multiple_bold(self):
+        text = "**a** and **b**"
+
+        new_nodes = text_to_textnodes(text)
+
+        self.assertListEqual(
+            [
+            TextNode("a", TextType.BOLD),
+            TextNode(" and ", TextType.TEXT),
+            TextNode("b", TextType.BOLD),
+            ],
+            new_nodes
+        )
+
+    def test_text_to_textnodes_mixed_order(self):
+        text = "**bold** text `code` more"
+
+        new_nodes = text_to_textnodes(text)
+
+        self.assertListEqual(
+            [
+            TextNode("bold", TextType.BOLD),
+            TextNode(" text ", TextType.TEXT),
+            TextNode("code", TextType.CODE),
+            TextNode(" more", TextType.TEXT),
+            ],
+            new_nodes
+        )
+
+    def test_text_to_textnodes_image_and_link(self):
+        text = "![img](url1) and [link](url2)"
+
+        new_nodes = text_to_textnodes(text)
+
+        self.assertListEqual(
+            [
+            TextNode("img", TextType.IMAGE, "url1"),
+            TextNode(" and ", TextType.TEXT),
+            TextNode("link", TextType.LINK, "url2"),
+            ],
+            new_nodes
+        )
+
+    def test_text_to_textnodes_adjacent(self):
+        text = "**a**_b_`c`"
+
+        new_nodes = text_to_textnodes(text)
+
+        self.assertListEqual(
+            [
+            TextNode("a", TextType.BOLD),
+            TextNode("b", TextType.ITALIC),
+            TextNode("c", TextType.CODE),
+            ],
+            new_nodes
+        )
+
 if __name__ == "__main__":
     unittest.main()
