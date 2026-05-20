@@ -1,7 +1,7 @@
 import unittest
 
 from textnode import TextNode, TextType
-from functions import text_node_to_html_node
+from functions import *
 from htmlnode import LeafNode
 
 
@@ -76,6 +76,330 @@ class TestTextNode(unittest.TestCase):
         html_node = text_node_to_html_node(node)
         self.assertEqual(html_node, LeafNode("img", "", {"src": 'https://betterme.com', "alt": "could be you"}))
 
+    def test_splitting_nodes(self):
+        node = TextNode("I _tried_", TextType.TEXT)
+        result = split_nodes_delimiter([node], "_", TextType.ITALIC)
+        expected = [
+            TextNode("I ", TextType.TEXT),
+            TextNode("tried", TextType.ITALIC)
+            ]
+        
+        self.assertEqual(result, expected)
+
+    def test_split_bold_nodes(self):
+        node = TextNode(
+            "This is **bold** text",
+            TextType.TEXT
+        )
+
+        result = split_nodes_delimiter(
+            [node],
+            "**",
+            TextType.BOLD
+        )
+
+        expected = [
+            TextNode("This is ", TextType.TEXT),
+            TextNode("bold", TextType.BOLD),
+            TextNode(" text", TextType.TEXT),
+        ]
+
+        self.assertEqual(result, expected)
+
+    def test_split_code_nodes(self):
+        node = TextNode(
+            "Use `print()` here",
+            TextType.TEXT
+        )
+
+        result = split_nodes_delimiter(
+            [node],
+            "`",
+            TextType.CODE
+        )
+
+        expected = [
+            TextNode("Use ", TextType.TEXT),
+            TextNode("print()", TextType.CODE),
+            TextNode(" here", TextType.TEXT),
+        ]
+
+        self.assertEqual(result, expected)
+
+    def test_split_starts_with_bold(self):
+        node = TextNode(
+            "**bold** text",
+            TextType.TEXT
+        )
+
+        result = split_nodes_delimiter(
+            [node],
+            "**",
+            TextType.BOLD
+        )
+
+        expected = [
+            TextNode("bold", TextType.BOLD),
+            TextNode(" text", TextType.TEXT),
+        ]
+
+        self.assertEqual(result, expected)
+
+    def test_split_ends_with_bold(self):
+        node = TextNode(
+            "text **bold**",
+            TextType.TEXT
+        )
+
+        result = split_nodes_delimiter(
+            [node],
+            "**",
+            TextType.BOLD
+        )
+
+        expected = [
+            TextNode("text ", TextType.TEXT),
+            TextNode("bold", TextType.BOLD),
+        ]
+
+        self.assertEqual(result, expected)
+
+    def test_invalid_markdown_raises_exception(self):
+        node = TextNode(
+            "This is **broken markdown",
+            TextType.TEXT
+        )
+
+        with self.assertRaises(Exception):
+            split_nodes_delimiter(
+                [node],
+                "**",
+                TextType.BOLD
+            )
+
+    def test_extract_markdown_images(self):
+        matches = extract_markdown_images(
+            "This is text with an ![image](https://i.imgur.com/zjjcJKZ.png)"
+        )
+        self.assertListEqual([("image", "https://i.imgur.com/zjjcJKZ.png")], matches)
+
+    def test_extract_markdown_links(self):
+        matches = extract_markdown_links("This is text with a link [to google](https://google.com)")
+
+        self.assertListEqual([("to google", "https://google.com")], matches)
+
+    def test_extract_multiple_markdown_images(self):
+        matches = extract_markdown_images(
+            "![cat](cat.png) and ![dog](dog.png)"
+        )
+
+        self.assertListEqual(
+            [
+                ("cat", "cat.png"),
+                ("dog", "dog.png")
+            ],
+            matches
+        )
+
+    def test_extract_multiple_markdown_links(self):
+        matches = extract_markdown_links(
+            "[Google](https://google.com) and [YouTube](https://youtube.com)"
+        )
+
+        self.assertListEqual(
+            [
+                ("Google", "https://google.com"),
+                ("YouTube", "https://youtube.com")
+            ],
+            matches
+        )
+
+    def test_extract_no_images(self):
+        matches = extract_markdown_images(
+            "This text has no images"
+        )
+
+        self.assertListEqual([], matches)
+
+    def test_extract_no_links(self):
+        matches = extract_markdown_links(
+            "This text has no links"
+        )
+
+        self.assertListEqual([], matches)
+
+    def test_extract_images_ignores_links(self):
+        matches = extract_markdown_images(
+            "![cat](cat.png) and [Google](google.com)"
+        )
+
+        self.assertListEqual(
+            [("cat", "cat.png")],
+            matches
+        )
+
+    def test_extract_links_ignores_images(self):
+        matches = extract_markdown_links(
+            "![cat](cat.png) and [Google](google.com)"
+        )
+
+        self.assertListEqual(
+            [("Google", "google.com")],
+            matches
+        )
+
+    def test_split_images(self):
+        node = TextNode(
+            "This is text with an ![image](https://i.imgur.com/zjjcJKZ.png) and another ![second image](https://i.imgur.com/3elNhQu.png)",
+            TextType.TEXT,
+        )
+        new_nodes = split_nodes_image([node])
+        self.assertListEqual(
+            [
+                TextNode("This is text with an ", TextType.TEXT),
+                TextNode("image", TextType.IMAGE, "https://i.imgur.com/zjjcJKZ.png"),
+                TextNode(" and another ", TextType.TEXT),
+                TextNode(
+                    "second image", TextType.IMAGE, "https://i.imgur.com/3elNhQu.png"
+                ),
+            ],
+            new_nodes,
+        )
+
+    def test_split_links(self):
+        node = TextNode(
+            "Remove [instagram](https://instagram.com) from your life, as well as [twitter](https://x.com)",
+            TextType.TEXT
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("Remove ", TextType.TEXT),
+                TextNode("instagram", TextType.LINK, "https://instagram.com"),
+                TextNode(" from your life, as well as ", TextType.TEXT),
+                TextNode("twitter", TextType.LINK, "https://x.com")
+            ],
+            new_nodes
+        )
+
+    def test_split_images_with_links(self):
+        node = TextNode(
+            "here is a really cool pic, ![fang yuan](https://i.imgur.com/9Mgtr1f.jpeg), I got from [imgur](https://i.imgur.com)",
+            TextType.TEXT
+        )
+        new_nodes = split_nodes_image([node])
+        self.assertListEqual(
+            [
+                TextNode("here is a really cool pic, ", TextType.TEXT),
+                TextNode("fang yuan", TextType.IMAGE, "https://i.imgur.com/9Mgtr1f.jpeg"),
+                TextNode(", I got from [imgur](https://i.imgur.com)", TextType.TEXT),
+            ],
+            new_nodes
+        )
+
+    def test_split_links_with_images(self):
+        node = TextNode(
+            "here is a really cool pic, ![fang yuan](https://i.imgur.com/9Mgtr1f.jpeg), I got from [imgur](https://i.imgur.com)",
+            TextType.TEXT
+        )
+        new_nodes = split_nodes_link([node])
+        self.assertListEqual(
+            [
+                TextNode("here is a really cool pic, ![fang yuan](https://i.imgur.com/9Mgtr1f.jpeg), I got from ", TextType.TEXT),
+                TextNode("imgur", TextType.LINK, "https://i.imgur.com")
+            ],
+            new_nodes
+        )
+
+    def test_split_image_only(self):
+        node = TextNode(
+            "![image](https://i.imgur.com/zjjcJKZ.png)",
+            TextType.TEXT
+        )
+
+        new_nodes = split_nodes_image([node])
+
+        self.assertListEqual(
+            [
+                TextNode(
+                    "image",
+                    TextType.IMAGE,
+                    "https://i.imgur.com/zjjcJKZ.png"
+                ),
+            ],
+            new_nodes,
+        )
+
+    def test_split_images_no_images(self):
+        node = TextNode(
+            "There are no images here",
+            TextType.TEXT
+        )
+
+        new_nodes = split_nodes_image([node])
+
+        self.assertListEqual(
+            [node],
+            new_nodes
+        )
+
+    def test_split_links_no_links(self):
+        node = TextNode(
+            "There are no links here",
+            TextType.TEXT
+        )
+
+        new_nodes = split_nodes_link([node])
+
+        self.assertListEqual(
+            [node],
+            new_nodes
+        )
+
+    def test_split_image_at_beginning(self):
+        node = TextNode(
+            "![cat](cat.png) is my cat",
+            TextType.TEXT
+        )
+
+        new_nodes = split_nodes_image([node])
+
+        self.assertListEqual(
+            [
+                TextNode("cat", TextType.IMAGE, "cat.png"),
+                TextNode(" is my cat", TextType.TEXT),
+            ],
+            new_nodes
+        )
+
+    def test_split_link_at_end(self):
+        node = TextNode(
+            "Go to [Google](google.com)",
+            TextType.TEXT
+        )
+
+        new_nodes = split_nodes_link([node])
+
+        self.assertListEqual(
+            [
+                TextNode("Go to ", TextType.TEXT),
+                TextNode("Google", TextType.LINK, "google.com"),
+            ],
+            new_nodes
+        )
+
+    def test_split_broken_image(self):
+        node = TextNode(
+            "This is broken ![image](missing",
+            TextType.TEXT
+        )
+
+        new_nodes = split_nodes_image([node])
+
+        self.assertListEqual(
+            [node],
+            new_nodes
+        )
 
 if __name__ == "__main__":
     unittest.main()
