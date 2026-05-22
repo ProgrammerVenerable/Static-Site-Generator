@@ -1,8 +1,10 @@
 from htmlnode import LeafNode
 from textnode import TextType, TextNode
+from blocktypes import BlockType
+from htmlnode import LeafNode, ParentNode
 import re
 
-def text_node_to_html_node(text_node):
+def text_node_to_html_node(text_node: TextNode) -> LeafNode:
 	if not isinstance(text_node.text_type, TextType):
 		raise ValueError("invlaid text type")
 	
@@ -24,7 +26,7 @@ def text_node_to_html_node(text_node):
 	else:
 		return LeafNode("img", "", {"src": text_node.url, "alt": text_node.text})
 
-def split_nodes_delimiter(old_nodes, delimiter, text_type):
+def split_nodes_delimiter(old_nodes: list[TextNode], delimiter: str, text_type: TextType) -> list[TextNode]:
 	new_nodes = []
 
 	for node in old_nodes:
@@ -48,7 +50,7 @@ def split_nodes_delimiter(old_nodes, delimiter, text_type):
 
 	return new_nodes
 
-def extract_markdown_images(text):
+def extract_markdown_images(text: str):
 	matches = re.findall(r"!\[(.*?)\]\((.*?)\)", text)
 	
 	return matches
@@ -127,7 +129,7 @@ def split_nodes_link(old_nodes: list[TextNode]) -> list[TextNode]:
 
 	return new_nodes
 
-def text_to_textnodes(text):
+def text_to_textnodes(text) -> list[TextNode]:
     nodes = [TextNode(text, TextType.TEXT)]
 
     types = {
@@ -147,3 +149,129 @@ def text_to_textnodes(text):
     nodes = split_nodes_link(nodes)
 
     return nodes
+
+def markdown_to_blocks(markdown: str) -> list[str]:
+	blocks = list(map(lambda block: block.strip(), markdown.split("\n\n")))
+	final_blocks = list(filter(lambda block: block != "", blocks))
+	return final_blocks
+
+def block_to_block_type(markdown: str) -> BlockType:
+	if markdown.startswith(("# ", "## ", "### ", "#### ", "##### ", "###### ")):
+		return BlockType.HEADING
+	
+	if markdown[0:3] == "```" and markdown[-3:] == "```":
+		return BlockType.CODE
+
+	lines = markdown.split("\n")
+	valid_quotes = True
+	valid_u_list = True
+	valid_o_list = True
+
+	for line in lines:
+		if not line.startswith(">"):
+			valid_quotes = False
+			break
+
+	for line in lines:
+		if not line.startswith("- "):
+			valid_u_list = False
+			break
+	
+	for i, line in enumerate(lines, start=1):
+		if not line.startswith(f"{i}. "):
+			valid_o_list = False
+			break
+	
+	if valid_quotes:
+		return BlockType.QUOTE
+	
+	if valid_u_list:
+		return BlockType.UNORDERED_LIST
+	
+	if valid_o_list:
+		return BlockType.ORDERED_LIST
+	
+	return BlockType.PARAGRAPH
+
+def text_to_children(text: str) -> list[LeafNode]:
+	text_nodes = text_to_textnodes(text)
+	html_nodes = []
+	for node in text_nodes:
+		html_nodes.append(text_node_to_html_node(node))
+
+	return html_nodes
+
+def paragraph_to_html_node(block: str) -> ParentNode:
+	lines = block.split("\n")
+	paragraph = " ". join(lines)
+	children = text_to_children(paragraph)
+	return ParentNode("p", children)
+
+def heading_to_html_node(block: str) -> ParentNode:
+	level = block.count("#")
+	if level + 1 >= len(block):
+		raise ValueError(f"invalid heading level: {level}")
+	
+	text = block[level + 1:]
+	children = text_to_children(text)
+	return ParentNode(f"h{level}", children)
+
+def code_to_html_node(block: str) -> ParentNode:
+	text = (block[4:])[:-3]
+	text_node = TextNode(text, TextType.CODE)
+	children = text_node_to_html_node(text_node)
+	return ParentNode("pre", [children])
+
+def quote_to_html_node(block: str) -> ParentNode:
+	lines = block.split(">")
+	text = list(map(lambda line: line.rstrip("\n").strip(), lines))
+	del text[0]
+	quotes = " ".join(text)
+	children = text_to_children(quotes)
+	return ParentNode("blockquote", children)
+
+def ul_to_html_node(block: str) -> ParentNode:
+	lines = block.split("\n")
+	items = list(map(lambda line: line[2:], lines))
+	if items is None:
+		raise ValueError("Invalid block")
+	children = list(map(lambda line: ParentNode("li", text_to_children(line)), items))
+	return ParentNode("ul", children)
+
+def ol_to_html_node(block: str) -> ParentNode:
+	lines = block.split("\n")
+	items = list(map(lambda line: line[3:], lines))
+	if items is None:
+		raise ValueError("Invalid block")
+	children = list(map(lambda line: ParentNode("li", text_to_children(line)), items))
+	return ParentNode("ol", children)
+
+
+def block_to_html_node(block: str) -> ParentNode:
+	block_type = block_to_block_type(block)
+	if block_type == BlockType.PARAGRAPH:
+		return paragraph_to_html_node(block)
+
+	if block_type == BlockType.HEADING:
+		return heading_to_html_node(block)
+
+	if block_type == BlockType.CODE:
+		return code_to_html_node(block)
+
+	if block_type == BlockType.QUOTE:
+		return quote_to_html_node(block)
+
+	if block_type == BlockType.UNORDERED_LIST:
+		return ul_to_html_node(block)
+
+	if block_type == BlockType.ORDERED_LIST:
+		return ol_to_html_node(block)
+
+def markdown_to_html_node(markdown: str) -> ParentNode:
+	blocks = markdown_to_blocks(markdown)
+	children = []
+	for block in blocks:
+		children.append(block_to_html_node(block))
+
+	return ParentNode("div", children)
+

@@ -45,7 +45,9 @@ class LeafNode(HTMLNode):
         if self.tag is None:
             return str(self.value)
         
-        opening_tag = f"<{self.tag}>"
+        opening_tag = f"<{self.tag}{self.props_to_html()}>"
+        if self.tag == "img":
+            return f"{opening_tag}"
         closing_tag = f"</{self.tag}>"
 
         return f"{opening_tag}{self.value}{closing_tag}"
