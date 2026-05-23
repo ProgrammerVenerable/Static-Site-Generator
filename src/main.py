@@ -1,7 +1,7 @@
-from textnode import *
+from functions import copy_all, generate_pages_recursive
 
 def main():
-    some_text = TextNode("This is a bolded text", TextType.BOLD)
-    print(some_text)
+    copy_all("static", "public")
+    generate_pages_recursive("content", "template.html", "public")
 
 main()

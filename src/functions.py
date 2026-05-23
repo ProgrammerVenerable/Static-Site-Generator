@@ -3,6 +3,8 @@ from textnode import TextType, TextNode
 from blocktypes import BlockType
 from htmlnode import LeafNode, ParentNode
 import re
+import os
+import shutil
 
 def text_node_to_html_node(text_node: TextNode) -> LeafNode:
 	if not isinstance(text_node.text_type, TextType):
@@ -274,4 +276,84 @@ def markdown_to_html_node(markdown: str) -> ParentNode:
 		children.append(block_to_html_node(block))
 
 	return ParentNode("div", children)
+
+import os
+import shutil
+
+def copy_all(source, destination):
+    source_path = source
+    destination_path = destination
+
+    if not os.path.exists(source_path):
+        raise ValueError(f"directory {source} not found")
+
+    if os.path.exists(destination_path):
+        shutil.rmtree(destination_path)
+
+    os.makedirs(destination_path)
+
+    files_copied = []
+
+    copy_all_r(source_path, destination_path, files_copied)
+
+    return files_copied
+
+def copy_all_r(src_path, destn_path, files_copied):
+	for item in os.listdir(src_path):
+		src_item = os.path.join(src_path, item)
+		destn_item = os.path.join(destn_path, item)
+		if os.path.isfile(src_item):
+			shutil.copy(src_item, destn_item)
+			files_copied.append(destn_item)
+		else:
+			os.makedirs(destn_item, exist_ok=True)
+			copy_all_r(src_item, destn_item, files_copied)
+
+def extract_title(markdown: str):
+	lines = markdown.split("\n")
+
+	for line in lines:
+		text = line.strip()
+
+		if text.startswith("# "):
+			return text.lstrip("# ")
+		
+	raise ValueError("No h1 header")
+
+def generate_page(from_path, template_path, dest_path):
+	print(f"Generating page {from_path} to {dest_path} using {template_path}")
+	
+	markdown = ""
+	template = ""
+	with open(from_path, "r") as f:
+		markdown = f.read()
+
+	with open(template_path, "r") as f:
+		template = f.read()
+
+	node = markdown_to_html_node(markdown)
+	html = node.to_html()
+
+	title = extract_title(markdown)
+
+	template = template.replace("{{ Title }}", title)
+	template = template.replace("{{ Content }}", html)
+
+	parent_dir = os.path.dirname(dest_path)
+	os.makedirs(parent_dir, exist_ok=True)
+	
+	with open(dest_path, "w")as f:
+		f.write(template)
+
+def generate_pages_recursive(dir_path_content, template_path, dest_dir_path):
+
+	for item in os.listdir(dir_path_content):
+		item_path = os.path.join(dir_path_content, item)
+		dest_path: str = os.path.join(dest_dir_path, item)
+		if os.path.isfile(item_path) and item.endswith(".md"):
+			dest_path = dest_path.replace(".md", ".html")
+			generate_page(item_path, template_path, dest_path)
+
+		else:
+			generate_pages_recursive(item_path, template_path, dest_path)
 

@@ -1,6 +1,6 @@
 import unittest
 
-from functions import markdown_to_blocks, block_to_block_type, markdown_to_html_node
+from functions import markdown_to_blocks, block_to_block_type, markdown_to_html_node, extract_title
 from blocktypes import BlockType
 
 class TestBlockFunc(unittest.TestCase):
@@ -289,3 +289,73 @@ code block
             self.assertIn("<ul>", html)
             self.assertIn("<blockquote>quote text</blockquote>", html)
             self.assertIn("<pre><code>", html)
+
+        def test_extract_title_basic(self):
+            markdown = "# Hello"
+
+            title = extract_title(markdown)
+
+            self.assertEqual(title, "Hello")
+
+        def test_extract_title_whitespace(self):
+            markdown = "   # Hello World   "
+
+            title = extract_title(markdown)
+
+            self.assertEqual(title, "Hello World")
+
+        def test_extract_title_multiline(self):
+            markdown = """
+        Some paragraph text
+
+        # Main Title
+
+        More text here
+        """
+
+            title = extract_title(markdown)
+
+            self.assertEqual(title, "Main Title")
+
+        def test_extract_title_ignore_h2(self):
+            markdown = """
+        ## Not the title
+        """
+
+            with self.assertRaises(ValueError):
+                extract_title(markdown)
+
+        def test_extract_title_no_heading(self):
+            markdown = """
+        This is a paragraph
+
+        Another paragraph
+        """
+
+            with self.assertRaises(ValueError):
+                extract_title(markdown)
+
+        def test_extract_title_multiple_h1(self):
+            markdown = """
+        # First Title
+
+        Some text
+
+        # Second Title
+        """
+
+            title = extract_title(markdown)
+
+            self.assertEqual(title, "First Title")
+
+        def test_extract_title_empty_h1(self):
+            markdown = "# "
+
+            with self.assertRaises(ValueError):
+                extract_title(markdown)
+
+        def test_extract_title_invalid_h1(self):
+            markdown = "#Hello"
+
+            with self.assertRaises(Exception):
+                extract_title(markdown)
